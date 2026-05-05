@@ -1,184 +1,166 @@
 # ReliefVault
 
-ReliefVault is a Solidity and Foundry portfolio project that implements a simple ETH donation vault with a minimum USD donation requirement powered by a Chainlink-compatible ETH/USD price feed.
+ReliefVault is a Solidity and Foundry portfolio project that implements a simple ETH donation vault with a minimum USD donation requirement.
 
-The project is designed as an educational V1 implementation. It demonstrates constructor-based configuration, custom errors, events, Foundry tests, deployment scripts, and local mock price feeds for Anvil.
+The contract accepts ETH, checks the donated value against an ETH/USD price feed, tracks how much each address has donated, and allows the owner to withdraw the vault balance.
+
+This is an educational V1 project. It is inspired by the common FundMe learning pattern, but rebuilt as a personal implementation with custom naming, events, custom errors, NatSpec, deployment configuration, interaction scripts, tests, CI, and documentation.
 
 ## Project Status
 
-ReliefVault is currently a V1 educational portfolio project.
+ReliefVault V1 is not production-ready and has not been audited.
 
-It is not production-ready and has not been audited. The goal of this version is to demonstrate core Solidity and Foundry development skills through a small but well-tested smart contract system.
-
-ReliefVault V1 is inspired by the common FundMe learning pattern and is structured as a personal portfolio implementation with custom naming, events, tests, deployment configuration, and documentation.
+The goal is to demonstrate beginner Solidity and Foundry skills in a clear, reviewable project. It should be treated as a portfolio and learning project, not real-world charity infrastructure.
 
 ## Features
 
-- Accepts ETH donations through a public `donate()` function.
-- Enforces a minimum donation amount based on USD value.
-- Uses a Chainlink-compatible ETH/USD price feed.
-- Supports direct ETH transfers through `receive()`.
-- Supports ETH transfers with unknown calldata through `fallback()`.
-- Tracks the total amount donated by each donor.
-- Allows only the owner to withdraw collected ETH.
-- Emits events for successful donations and withdrawals.
-- Uses custom errors for gas-efficient reverts.
-- Uses immutable configuration for the owner and price feed.
-- Includes deployment configuration for Mainnet, Sepolia, and Anvil.
-- Uses a mock price feed for local Anvil testing.
+- Accept ETH donations through `donate()`.
+- Accept direct ETH transfers through `receive()`.
+- Accept ETH transfers with unknown calldata through `fallback()`.
+- Enforce a minimum donation of 5 USD using an ETH/USD price feed.
+- Track total donated ETH per donor address.
+- Allow only the owner to withdraw all vault funds.
+- Emit events for successful donations and withdrawals.
+- Use custom errors for clearer and more gas-efficient reverts.
+- Use immutable owner and price feed configuration.
+- Use a local mock price feed on Anvil.
+- Include unit tests, integration tests, deployment scripts, interaction scripts, and CI checks.
 
-## Core Contracts
+## Architecture
 
-| File | Description |
+| File | Purpose |
 | --- | --- |
-| `src/ReliefVault.sol` | Main donation vault contract. Handles donations, withdrawals, events, and donor tracking. |
-| `src/PriceConverter.sol` | Library used to convert ETH amounts into USD value using a Chainlink-compatible price feed. |
-| `script/HelperConfig.s.sol` | Selects the correct price feed configuration based on the current chain. Deploys a mock price feed on Anvil. |
-| `script/DeployReliefVault.s.sol` | Deployment script for the ReliefVault contract. |
+| `src/ReliefVault.sol` | Main vault contract. Handles donations, withdrawals, donor accounting, events, and access control. |
+| `src/PriceConverter.sol` | Library that converts ETH amounts to USD value through a Chainlink-compatible price feed. |
+| `script/DeployReliefVault.s.sol` | Deploys `ReliefVault` using the active network configuration. |
+| `script/HelperConfig.s.sol` | Selects the ETH/USD price feed for the current chain ID. Deploys `MockV3Aggregator` on Anvil. |
+| `script/Interactions.s.sol` | Contains scripts for donating to and withdrawing from an already deployed `ReliefVault`. |
+| `test/unit/ReliefVaultTest.t.sol` | Unit tests for constructor behavior, donations, withdrawals, events, `receive`, and `fallback`. |
+| `test/integration/DeployReliefVaultTest.t.sol` | Integration tests for the deployment script and selected price feed version. |
+| `test/integration/InteractionsTest.t.sol` | Integration test for donation and withdrawal through the interaction scripts. |
+| `.github/workflows/test.yml` | GitHub Actions workflow for Foundry format, build, and test checks. |
 
 ## How It Works
 
-1. A user sends ETH to the contract using `donate()`, a direct ETH transfer, or a fallback call with ETH.
-2. The contract uses the configured price feed to calculate the USD value of the sent ETH.
-3. If the USD value is below the minimum requirement, the transaction reverts.
-4. If the donation is valid, the contract records the donor's total donated amount.
-5. The contract emits a `DonationReceived` event.
-6. The owner can withdraw all ETH stored in the vault.
-7. A successful withdrawal emits a `FundsWithdrawn` event.
+1. A user sends ETH through `donate()`, a plain ETH transfer, or a fallback call with ETH.
+2. `ReliefVault` asks `PriceConverter` to convert the donated ETH amount into a USD value.
+3. If the value is below `MINIMUM_USD`, the donation reverts.
+4. If the donation is valid, the contract adds the ETH amount to the donor's total.
+5. The contract emits `DonationReceived`.
+6. The owner can call `withdraw()` to transfer the full contract balance to the owner address.
+7. A successful withdrawal emits `FundsWithdrawn`.
 
-## Minimum Donation
-
-The minimum donation is set to:
+The minimum donation is defined as:
 
 ```solidity
 uint256 public constant MINIMUM_USD = 5e18;
 ```
 
-This represents 5 USD using 18 decimals.
+That represents 5 USD with 18 decimals.
 
-## Events
+## Requirements
 
-### DonationReceived
-
-Emitted when a donation is successfully received.
-
-```solidity
-event DonationReceived(address indexed donor, uint256 amount);
-```
-
-- `donor`: The address that sent the donation.
-- `amount`: The donated ETH amount in wei.
-
-### FundsWithdrawn
-
-Emitted when the owner successfully withdraws vault funds.
-
-```solidity
-event FundsWithdrawn(address indexed owner, uint256 amount);
-```
-
-- `owner`: The address that received the withdrawn funds.
-- `amount`: The withdrawn ETH amount in wei.
-
-## Testing
-
-This project uses Foundry for testing.
-
-Run all tests:
-
-```bash
-forge test
-```
-
-Run tests with verbose output:
-
-```bash
-forge test -vvv
-```
-
-Run coverage:
-
-```bash
-forge coverage
-```
-
-Current test status:
-
-```text
-23 tests passed
-0 failed
-0 skipped
-```
-
-Current coverage highlights:
-
-```text
-src/ReliefVault.sol
-- Lines:      96.97%
-- Statements: 96.15%
-- Branches:   80.00%
-- Functions: 100.00%
-```
-
-## Test Coverage Includes
-
-The test suite covers:
-
-- Constructor configuration.
-- Invalid price feed protection.
-- Minimum donation enforcement.
-- Donation tracking.
-- Multiple donations from the same donor.
-- Multiple donors.
-- Vault balance changes after donations.
-- Donor balance changes after donations.
-- Owner-only withdrawal protection.
-- Empty vault withdrawal protection.
-- Owner withdrawal behavior.
-- Donation events.
-- Withdrawal events.
-- Direct ETH transfers through `receive()`.
-- Unknown calldata ETH transfers through `fallback()`.
-- Deployment script behavior.
-- Expected price feed version per supported network.
-
-## Local Development
-
-### Requirements
-
-- Foundry
 - Git
+- Foundry
+- An RPC URL for Sepolia deployment
+- A funded Sepolia account if deploying to Sepolia
 
-### Clone the repository
+## Quickstart
+
+Clone the repository with submodules:
 
 ```bash
-git clone <your-repository-url>
+git clone --recurse-submodules <your-repository-url>
 cd ReliefVault
 ```
 
-### Install dependencies
+If the repository was cloned without submodules:
 
 ```bash
-forge install
+git submodule update --init --recursive
 ```
 
-### Build
+Build the project:
 
 ```bash
 forge build
 ```
 
-### Format
-
-```bash
-forge fmt
-```
-
-### Test
+Run the test suite:
 
 ```bash
 forge test
 ```
+
+## Environment Variables
+
+The repository includes `.env.example`:
+
+```bash
+SEPOLIA_RPC_URL=
+MAINNET_RPC_URL=
+RELIEF_VAULT_ADDRESS=
+ETHERSCAN_API_KEY=
+```
+
+Create a local `.env` file when needed:
+
+```bash
+cp .env.example .env
+```
+
+Use these variables for local configuration:
+
+| Variable | Used for |
+| --- | --- |
+| `SEPOLIA_RPC_URL` | RPC endpoint for Sepolia deployment and Sepolia script runs. |
+| `MAINNET_RPC_URL` | RPC endpoint for Mainnet configuration or future fork usage. Mainnet deployment is not part of this V1 README. |
+| `RELIEF_VAULT_ADDRESS` | Address of an already deployed `ReliefVault` used by the interaction scripts. |
+| `ETHERSCAN_API_KEY` | Optional Etherscan API key for contract verification. |
+
+Do not commit `.env`. It is ignored by Git and should only contain local secrets or local deployment configuration.
+
+## Build, Test, Format, Coverage
+
+Format check:
+
+```bash
+forge fmt --check
+```
+
+Build:
+
+```bash
+forge build
+```
+
+Run tests:
+
+```bash
+forge test
+```
+
+Run coverage summary:
+
+```bash
+forge coverage --report summary
+```
+
+Current local test result:
+
+```text
+24 tests passed, 0 failed, 0 skipped
+```
+
+Coverage snapshot from `forge coverage --report summary`:
+
+```text
+src/ReliefVault.sol      96.97% lines, 96.15% statements, 80.00% branches, 100.00% functions
+src/PriceConverter.sol  100.00% lines, 100.00% statements, 100.00% functions
+Total                   79.27% lines, 79.17% statements, 41.67% branches, 80.95% functions
+```
+
+The total coverage includes scripts and helper configuration, so it should be read as a development snapshot rather than a production quality claim.
 
 ## Local Deployment With Anvil
 
@@ -188,96 +170,220 @@ Start a local Anvil node:
 anvil
 ```
 
-Deploy locally:
+In another terminal, deploy `ReliefVault`:
 
 ```bash
 forge script script/DeployReliefVault.s.sol:DeployReliefVault \
   --rpc-url http://127.0.0.1:8545 \
-  --broadcast \
-  --private-key <ANVIL_PRIVATE_KEY>
+  --private-key <ANVIL_PRIVATE_KEY> \
+  --broadcast
 ```
 
-The helper configuration deploys a local mock price feed when running on Anvil.
+On Anvil, `HelperConfig.s.sol` deploys a local `MockV3Aggregator` and passes that mock price feed into the `ReliefVault` constructor.
 
-## Testnet Deployment
+After deployment, copy the deployed `ReliefVault` address into `RELIEF_VAULT_ADDRESS` before using the interaction scripts.
 
-Example Sepolia deployment command:
+## Interaction Scripts
+
+`script/Interactions.s.sol` contains two scripts:
+
+| Script contract | Purpose |
+| --- | --- |
+| `DonateReliefVault` | Sends `0.01 ether` to `donate()` on an already deployed `ReliefVault`. |
+| `WithdrawReliefVault` | Calls `withdraw()` on an already deployed `ReliefVault`. |
+
+Both `run()` functions read the target contract from:
+
+```solidity
+vm.envAddress("RELIEF_VAULT_ADDRESS")
+```
+
+The interaction scripts do not deploy `ReliefVault`. They require `RELIEF_VAULT_ADDRESS` to point to an existing deployment.
+
+Donate on Anvil:
+
+```bash
+RELIEF_VAULT_ADDRESS=<DEPLOYED_RELIEF_VAULT_ADDRESS> \
+forge script script/Interactions.s.sol:DonateReliefVault \
+  --rpc-url http://127.0.0.1:8545 \
+  --private-key <ANVIL_PRIVATE_KEY> \
+  --broadcast
+```
+
+Withdraw on Anvil:
+
+```bash
+RELIEF_VAULT_ADDRESS=<DEPLOYED_RELIEF_VAULT_ADDRESS> \
+forge script script/Interactions.s.sol:WithdrawReliefVault \
+  --rpc-url http://127.0.0.1:8545 \
+  --private-key <OWNER_ANVIL_PRIVATE_KEY> \
+  --broadcast
+```
+
+The withdraw script must be run by the owner account. In this project, the owner is the account that deployed `ReliefVault`.
+
+## Sepolia Deployment
+
+`DeployReliefVault.s.sol` deploys a new `ReliefVault`.
+
+`HelperConfig.s.sol` selects the configured Sepolia ETH/USD price feed when the chain ID is `11155111`.
+
+Example Sepolia deployment:
 
 ```bash
 forge script script/DeployReliefVault.s.sol:DeployReliefVault \
-  --rpc-url $SEPOLIA_RPC_URL \
+  --rpc-url "$SEPOLIA_RPC_URL" \
+  --account <FOUNDRY_ACCOUNT_NAME> \
   --broadcast \
-  --account <ACCOUNT_NAME> \
   -vvvv
 ```
 
-Never commit private keys, RPC URLs, or wallet secrets to the repository.
+Optional verification:
+
+```bash
+forge script script/DeployReliefVault.s.sol:DeployReliefVault \
+  --rpc-url "$SEPOLIA_RPC_URL" \
+  --account <FOUNDRY_ACCOUNT_NAME> \
+  --broadcast \
+  --verify \
+  --etherscan-api-key "$ETHERSCAN_API_KEY" \
+  -vvvv
+```
+
+After deploying to Sepolia, update `RELIEF_VAULT_ADDRESS` locally and fill in the Sepolia address in the Deployments section.
+
+## Deployments
+
+| Network | Contract | Address | Status |
+| --- | --- | --- | --- |
+| Sepolia | ReliefVault | `TBD` | Planned |
+| Anvil | ReliefVault | Local deployment only | Supported |
+
+The Sepolia address should be filled in after deployment.
+
+## Events
+
+```solidity
+event DonationReceived(address indexed donor, uint256 amount);
+event FundsWithdrawn(address indexed owner, uint256 amount);
+```
+
+`DonationReceived` is emitted after a valid donation is recorded.
+
+`FundsWithdrawn` is emitted after the owner successfully withdraws the vault balance.
+
+## Custom Errors
+
+`ReliefVault.sol` defines:
+
+- `ReliefVault__NotOwner()`
+- `ReliefVault__MinimumDonationNotMet()`
+- `ReliefVault__WithdrawFailed()`
+- `ReliefVault__InvalidPriceFeed()`
+- `ReliefVault__NoFundsAvailable()`
+
+`HelperConfig.s.sol` defines:
+
+- `HelperConfig__UnsupportedChain()`
+
+## Testing Overview
+
+The tests are split into unit and integration tests.
+
+The unit tests cover:
+
+- Constructor configuration
+- Invalid price feed protection
+- Minimum donation enforcement
+- Donor accounting
+- Multiple donations from one address
+- Multiple donors
+- Vault balance changes
+- Owner-only withdrawals
+- Empty vault withdrawal protection
+- Donation and withdrawal events
+- `receive()` donation behavior
+- `fallback()` donation behavior
+
+The integration tests cover:
+
+- Deployment through `DeployReliefVault`
+- Expected price feed version for the active network
+- Donation and withdrawal through `DonateReliefVault` and `WithdrawReliefVault`
+
+CI runs:
+
+- `forge fmt --check`
+- `forge build --sizes`
+- `forge test -vvv`
 
 ## Supported Networks
 
-| Network | Chain ID | Price Feed |
-| --- | --- | --- |
-| Ethereum Mainnet | 1 | ETH/USD Chainlink-compatible feed |
-| Sepolia | 11155111 | ETH/USD Chainlink-compatible feed |
-| Anvil | 31337 | Local MockV3Aggregator |
+| Network | Chain ID | Price feed behavior | Status |
+| --- | --- | --- | --- |
+| Anvil | 31337 | Deploys a local `MockV3Aggregator` with an initial ETH/USD price of `2000e8`. | Supported for local development |
+| Sepolia | 11155111 | Uses the configured Sepolia ETH/USD price feed. | Planned deployment |
+| Ethereum Mainnet | 1 | Uses the configured Mainnet ETH/USD price feed. | Config exists, not deployed |
 
-Unsupported chains revert during helper configuration.
+Unsupported chain IDs revert in `HelperConfig.s.sol`.
 
 ## Design Notes
 
-ReliefVault V1 keeps the design intentionally simple.
+ReliefVault keeps V1 intentionally small.
 
-The contract tracks total donations per donor, but it does not store a list of all donors. This avoids unnecessary storage complexity for the first version.
+The contract records total donated ETH per address, but it does not store an enumerable donor list. That keeps storage and contract behavior simple for a first version.
 
-The donation record represents the total amount donated by each address over time. It is not reset when the owner withdraws funds.
+Donation totals are historical per-address totals. They are not reset when the owner withdraws funds.
 
-The owner can withdraw all ETH stored in the vault. This is suitable for the educational V1 design, but a production donation system would likely need stronger fund management controls.
+The owner can withdraw the full contract balance. That is acceptable for this educational design, but a real donation system would need stronger operational controls and clearer fund management rules.
 
-## Security Notes
+## Security Notes and Known Limitations
 
 This project is not audited and should not be used in production.
 
 Known limitations:
 
-- No stale price feed protection.
-- No multi-signature withdrawal mechanism.
-- No role-based access control beyond a single owner.
-- No cause-based donation tracking in V1.
-- No emergency pause mechanism.
-- No donor list enumeration.
-- No production-grade accounting or reporting system.
+- No stale price feed check.
+- No validation for negative price feed answers before casting to `uint256`.
+- No multi-signature withdrawal flow.
+- No role system beyond a single owner.
+- No pause mechanism.
+- No donor enumeration.
+- No cause, campaign, or recipient accounting.
+- No partial withdrawals.
+- No production-grade reporting or reconciliation.
 
 ## Future Improvements
 
-Possible improvements for future versions:
+Realistic next steps for a V2:
 
-- Add cause-based donations.
-- Track total donations per cause.
-- Add stale price feed checks.
-- Add richer event data for off-chain indexing.
-- Add a donor count or donor registry if needed.
-- Add multi-signature withdrawal support.
-- Add pause functionality.
-- Add more detailed deployment documentation.
-- Add frontend integration.
-- Add integration tests on forked networks.
+- Add stale price feed protection.
+- Handle invalid or negative price feed answers before conversion.
+- Add more helper config tests, including unsupported-chain behavior.
+- Add fork tests for Sepolia configuration.
+- Add cause-based donation tracking.
+- Add optional donor count or donor registry if the feature is needed.
+- Add partial withdrawal support.
+- Add clearer post-deployment verification notes after the first Sepolia deployment.
 
 ## What This Project Demonstrates
 
-This project demonstrates:
-
-- Solidity contract structure.
-- Foundry testing workflow.
-- Custom errors.
-- Events and event testing.
-- Constructor-based dependency injection.
-- Chainlink-compatible price feed usage.
-- Mock contracts for local testing.
-- Deployment scripts.
-- Network-specific helper configuration.
-- Basic access control.
-- Clear documentation for a beginner portfolio project.
+- Solidity contract structure
+- Constructor-based dependency injection
+- Chainlink-compatible price feed usage
+- Library usage with `using for`
+- Custom errors
+- Events and event testing
+- Basic owner access control
+- Foundry unit and integration tests
+- Local mocks for Anvil
+- Deployment scripts
+- Interaction scripts
+- GitHub Actions for Foundry checks
+- Practical documentation for a beginner portfolio project
 
 ## License
 
-This project is licensed under the MIT License.
+The Solidity source files use the MIT SPDX license identifier.
+
+If this repository is intended to be formally MIT licensed on GitHub, add a standalone `LICENSE` file containing the MIT license text.
