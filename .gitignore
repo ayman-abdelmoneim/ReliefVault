@@ -1,0 +1,28 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Foundry build artifacts and generated files
+cache/
+out/
+broadcast/
+
+# Coverage / reports
+coverage/
+lcov.info
+
+# Editor and local IDE files
+.vscode/
+.vscode.backup/
+.idea/
+.codex
+
+# OS files
+.DS_Store
+
+# Logs
+*.log
+
+# Docs generated locally
+docs/
