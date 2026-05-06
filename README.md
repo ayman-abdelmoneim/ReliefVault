@@ -70,7 +70,7 @@ That represents 5 USD with 18 decimals.
 Clone the repository with submodules:
 
 ```bash
-git clone --recurse-submodules <your-repository-url>
+git clone --recurse-submodules https://github.com/ayman-abdelmoneim/ReliefVault.git
 cd ReliefVault
 ```
 
