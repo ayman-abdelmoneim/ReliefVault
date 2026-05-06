@@ -250,16 +250,22 @@ forge script script/DeployReliefVault.s.sol:DeployReliefVault \
   -vvvv
 ```
 
-After deploying to Sepolia, update `RELIEF_VAULT_ADDRESS` locally and fill in the Sepolia address in the Deployments section.
+Verified Sepolia deployment:
+
+- Contract: `ReliefVault`
+- Address: [`0xba21365BbD1C64f47DBE93F645655820C3AB8EEE`](https://sepolia.etherscan.io/address/0xba21365BbD1C64f47DBE93F645655820C3AB8EEE)
+- Status: Deployed and verified on Etherscan
+
+The interaction scripts were also checked against this Sepolia deployment. `DonateReliefVault` successfully donated `0.01 ETH`, `WithdrawReliefVault` successfully withdrew the vault balance back to the owner, and the final `ReliefVault` balance after withdrawal was `0`.
+
+For a new Sepolia deployment, update `RELIEF_VAULT_ADDRESS` locally before running the interaction scripts.
 
 ## Deployments
 
 | Network | Contract | Address | Status |
 | --- | --- | --- | --- |
-| Sepolia | ReliefVault | `TBD` | Planned |
+| Sepolia | ReliefVault | [`0xba21365BbD1C64f47DBE93F645655820C3AB8EEE`](https://sepolia.etherscan.io/address/0xba21365BbD1C64f47DBE93F645655820C3AB8EEE) | Deployed and verified |
 | Anvil | ReliefVault | Local deployment only | Supported |
-
-The Sepolia address should be filled in after deployment.
 
 ## Events
 
@@ -322,7 +328,7 @@ CI runs:
 | Network | Chain ID | Price feed behavior | Status |
 | --- | --- | --- | --- |
 | Anvil | 31337 | Deploys a local `MockV3Aggregator` with an initial ETH/USD price of `2000e8`. | Supported for local development |
-| Sepolia | 11155111 | Uses the configured Sepolia ETH/USD price feed. | Planned deployment |
+| Sepolia | 11155111 | Uses the configured Sepolia ETH/USD price feed. | Deployed and verified |
 | Ethereum Mainnet | 1 | Uses the configured Mainnet ETH/USD price feed. | Config exists, not deployed |
 
 Unsupported chain IDs revert in `HelperConfig.s.sol`.
@@ -364,7 +370,7 @@ Realistic next steps for a V2:
 - Add cause-based donation tracking.
 - Add optional donor count or donor registry if the feature is needed.
 - Add partial withdrawal support.
-- Add clearer post-deployment verification notes after the first Sepolia deployment.
+- Add a fuller post-deployment runbook for repeatable testnet deployments.
 
 ## What This Project Demonstrates
 
