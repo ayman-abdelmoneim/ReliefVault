@@ -384,6 +384,4 @@ Realistic next steps for a V2:
 
 ## License
 
-The Solidity source files use the MIT SPDX license identifier.
-
-If this repository is intended to be formally MIT licensed on GitHub, add a standalone `LICENSE` file containing the MIT license text.
+This project is licensed under the MIT License. See the [`LICENSE`](LICENSE) file for details.
